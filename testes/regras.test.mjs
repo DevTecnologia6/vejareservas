@@ -119,6 +119,17 @@ await r('depois de "não caiu" pode informar de novo', assertSucceeds(dan.doc('p
 const dono = env.authenticatedContext('dono', tok('devtecnologia6@gmail.com')).firestore();
 await r('dono sem senha bloqueado', assertFails(dono.doc('config/geral').get()));
 
+// ---- hóspede entra 10/03 às 22:00 e sai 11/03 às 22:00; intervalo ainda não publicado pelo painel = vale 4h
+await env.withSecurityRulesDisabled(async (c) => {
+  const d = c.firestore();
+  await d.doc('publico/info').set({ nome: 'X', preReserva: true, preco12: 770, preco24: 1000, taxaLimpeza: 75, sinalPct: 50, prazoPagamentoMin: 30 });
+  await d.doc('ocupacao/2027-03-10').set({ status: 'reservado', ini: ms('2027-03-10', '22:00'), fim: ms('2027-03-11', '22:00') });
+});
+const um = { dias: 1, valor: 1000, total: 1000, sinal: 500 };
+await r('dia seguinte às 22:00 (mesma hora da saída) recusado', assertFails(enviar(ctx('eva'), 'eva', 'e1', sol('eva', { ...um, data: '2027-03-11', horaEntrada: '22:00' }))));
+await r('dia seguinte às 14:00 (hóspede na casa) recusado', assertFails(enviar(ctx('eva'), 'eva', 'e2', sol('eva', { ...um, data: '2027-03-11', horaEntrada: '14:00' }))));
+await r('dois dias depois às 08:00 aceito', assertSucceeds(enviar(ctx('eva'), 'eva', 'e3', sol('eva', { ...um, data: '2027-03-12' }))));
+
 await env.cleanup();
 console.log(falhas ? `\n${falhas} caso(s) FALHARAM` : '\nTodos os casos passaram');
 process.exit(falhas ? 1 : 0);

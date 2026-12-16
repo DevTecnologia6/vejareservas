@@ -238,7 +238,7 @@ service cloud.firestore {
     }
     // Horário exato + intervalo de limpeza com a locação anterior (dia "antes") e a seguinte (dia "depois")
     function horarioOk(d) {
-      let folga = infoPublica().get('intervaloH', 0) * 3600000;
+      let folga = infoPublica().get('intervaloH', 4) * 3600000;
       let dia0 = diaTs(d.data);
       return d.ini == msDe(d.data, d.horaEntrada)
         && d.fim == d.ini + horasF(d) * 3600000
@@ -271,7 +271,7 @@ service cloud.firestore {
         && agora() <= d.ini                              // pedido feito antes do fim da estadia
         && dataValida(d.marcaIni) && diaTs(d.marcaIni) == dia0 + duration.value(contaF(r), 'd')
         && dataValida(d.depois) && diaTs(d.depois) == dia0 + duration.value(contaF(d), 'd')
-        && livreDepois(d.depois, d.fim, info.get('intervaloH', 0) * 3600000);
+        && livreDepois(d.depois, d.fim, info.get('intervaloH', 4) * 3600000);
     }
     match /solicitacoes/{id} {
       allow read: if isDono() || (logado() && resource.data.uid == request.auth.uid);

@@ -136,7 +136,9 @@ Quando chega uma pré-reserva, ela aparece no topo do **Início** (com um númer
 - **Intervalo entre locações** (*Ajustes*, padrão 4h): tempo livre entre a saída de um cliente e a entrada do próximo. O site só mostra os horários de entrada que respeitam esse intervalo (ex.: alguém sai às 09:00 → no mesmo dia só aparecem horários a partir das 13:00). Se o dia não tiver nenhum horário possível, o site avisa. No painel você ainda pode cadastrar à mão; ele só avisa que ficou colado.
 - **Pedir mais tempo:** em *Minhas reservas*, quem tem reserva **confirmada** vê o botão **⏱ Pedir mais tempo** até a hora da saída. Ele escolhe +12h, +1, +2 ou +3 diárias (as opções que batem com outra locação aparecem bloqueadas), paga o sinal pelo Pix e o horário fica segurado como *em negociação*. No painel o pedido aparece em *Pré-reservas* com o selo "Pedido de mais tempo": **Aprovar** amplia a reserva, soma o valor e lança o Pix; **Recusar** libera o horário.
 - **Uma pré-reserva por vez:** o cliente não consegue fazer outra pré-reserva (nem pedido de mais tempo) enquanto tiver uma aguardando pagamento ou a sua aprovação. Isso impede alguém de segurar várias datas sem pagar.
-- Depois de publicar, abra o painel uma vez e clique em **Salvar configurações** em *Ajustes*: isso publica o intervalo para o site e grava o horário das reservas que já existem.
+- O intervalo de 4h vale mesmo antes de salvar os *Ajustes*. Para usar outro valor, mude em *Ajustes* e clique em **Salvar configurações** (com 0, a entrada é liberada na mesma hora da saída).
+- Ex.: cliente entra hoje às 22:00 e sai amanhã às 22:00 → amanhã não tem horário de entrada e aparece como reservado no calendário. Reserva cadastrada sem horário conta com o horário padrão de entrada.
+- Abra o painel uma vez depois de atualizar: isso grava o horário das reservas que já existem.
 
 ## 5.0.7 Pagar o restante, pagar 100% e uma conta por CPF
 

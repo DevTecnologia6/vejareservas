@@ -143,8 +143,10 @@ async function sincronizarOcupacao(...datas) {
     // se só há pré-reservas do site ainda não pagas, a data fica segurada só até o prazo delas
     const sols = state.solicitacoes.filter(cobre);
     const soSolsNaoPagas = !state.reservas.some((r) => cobre(r) && OCUPA.includes(r.status)) && sols.length && sols.every((x) => !x.pagoInformadoEm && x.expiraEm);
+    // reserva sem horário de entrada conta com o horário padrão, para não liberar o dia seguinte com a casa ocupada
     // horário de entrada/saída (sem dados do cliente): o site usa para respeitar o intervalo de limpeza
-    const hs = [...state.reservas.filter((r) => cobre(r) && OCUPA.includes(r.status)), ...sols].map(horarioDe).filter(Boolean);
+    const hs = [...state.reservas.filter((r) => cobre(r) && OCUPA.includes(r.status)), ...sols]
+      .map((x) => horarioDe(x) || horarioDe({ ...x, horaEntrada: String(state.config.horaEntrada || '09:00').padStart(5, '0') })).filter(Boolean);
     const hor = hs.length ? { ini: Math.min(...hs.map((h) => h.ini)), fim: Math.max(...hs.map((h) => h.fim)) } : {};
     if (ocupada) await db.set('ocupacao', data, soSolsNaoPagas ? { status: 'pendente', expiraEm: Math.max(...sols.map((x) => x.expiraEm)), sol: sols[0].id, ...hor } : { status: pendente ? 'pendente' : 'reservado', ...hor });
     else await db.remove('ocupacao', data).catch(() => {});
@@ -940,7 +942,7 @@ async function verificarSistema() {
   const c = state.config;
   const [pub, fotos] = await Promise.all([db.get('publico', 'info').catch(() => null), db.list('fotos').catch(() => [])]);
   const horariosOk = String(c.horarios || '').split(/[,;\s]+/).filter(Boolean).every((h) => /^([01]?\d|2[0-3]):[0-5]\d$/.test(h));
-  const publicado = pub && +pub.preco24 === +c.preco24 && +pub.preco12 === +c.preco12 && +pub.taxaLimpeza === +c.taxaLimpeza && (pub.pix?.chave || '') === (c.pixChave || '') && +(pub.intervaloH || 0) === +(c.intervaloH || 0);
+  const publicado = pub && +pub.preco24 === +c.preco24 && +pub.preco12 === +c.preco12 && +pub.taxaLimpeza === +c.taxaLimpeza && (pub.pix?.chave || '') === (c.pixChave || '') && +(pub.intervaloH ?? 4) === +(c.intervaloH || 0);
   const https = db.modoDemo || location.protocol === 'https:';
   return [
     { ok: soDigitos(c.whatsapp).length === 11, t: 'WhatsApp para reservas', d: 'Número que recebe os clientes do site', ir: 'config' },

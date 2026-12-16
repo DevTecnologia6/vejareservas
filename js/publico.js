@@ -3,7 +3,7 @@
 // =====================================================================
 import * as db from './db.js';
 import './limites.js';
-import { renderCalendario, MESES, addDias, datasDe, periodoTxt, saidaDate, entradaSaidaTxt, horasDe, iniFim, contaDatas, formaDeHoras, precoForma, choqueHorario, ocupacaoValida } from './calendar.js';
+import { renderCalendario, MESES, toISO, msDe, addDias, datasDe, periodoTxt, saidaDate, entradaSaidaTxt, horasDe, iniFim, contaDatas, formaDeHoras, precoForma, choqueHorario, ocupacaoValida } from './calendar.js';
 import { gerarPix, qrSVG } from './pix.js';
 import { abrirVisualizador } from './fotos.js';
 import { htmlContrato, abrirContrato, cpfFmt, cpfValido, CLAUSULAS_PADRAO } from './contrato.js';
@@ -45,7 +45,7 @@ const ST_RES = { pendente: ['Pendente', 'st-pendente'], confirmada: ['Confirmada
 let mes = new Date(); mes.setDate(1);
 let marcados = {};
 let ocupacoes = [];   // docs de "ocupacao" (datas + horário de entrada/saída, sem dados de clientes)
-let info = { nome: 'Espaço Veja', whatsapp: '', preco12: 770, preco24: 1000, taxaLimpeza: 75, horaEntrada: '09:00', horarios: '08:00, 09:00, 10:00, 12:00, 14:00', sinalPct: 50, preReserva: true, regras: '', pix: null, prazoPagamentoMin: 30, intervaloH: 0 };
+let info = { nome: 'Espaço Veja', whatsapp: '', preco12: 770, preco24: 1000, taxaLimpeza: 75, horaEntrada: '09:00', horarios: '08:00, 09:00, 10:00, 12:00, 14:00', sinalPct: 50, preReserva: true, regras: '', pix: null, prazoPagamentoMin: 30, intervaloH: 4 };
 let usuario = null;   // { uid, email, emailVerified }
 let perfil = null;    // { nome, telefone }
 let fotos = [];
@@ -57,6 +57,17 @@ const horariosLivres = (iso, forma) => listaHorarios().filter((h) => {
   const { ini, fim } = iniFim({ data: iso, horaEntrada: h, ...forma });
   return ini > Date.now() && !choqueHorario(ini, fim, ocupacoes, folgaH());
 });
+// dia sem data marcada, mas em que nenhuma entrada cabe por causa das locações vizinhas (ex.: hóspede sai às 22h)
+const semEntrada = (iso) => listaHorarios().length > 0 && listaHorarios().every((h) => {
+  const { ini, fim } = iniFim({ data: iso, horaEntrada: h, dias: 1, periodo: '12h' });
+  return choqueHorario(ini, fim, ocupacoes, folgaH());
+});
+// hóspede que entrou em outro dia e ainda está na casa neste dia: "A casa está ocupada até as 22:00 deste dia."
+const txtOcupadaAte = (iso) => {
+  const inicio = msDe(iso, '00:00'), amanha = inicio + 864e5;
+  const o = ocupacoes.find((x) => ocupacaoValida(x) && x.ini < inicio && x.fim > inicio && x.fim < amanha);
+  return o ? `A casa está ocupada até as ${new Date(o.fim - 3 * 3600e3).toISOString().slice(11, 16)} deste dia.` : '';
+};
 const txtFolga = () => (folgaH() ? `Precisamos de ${folgaH()}h livres entre uma locação e outra para a limpeza da casa.` : '');
 
 // ---------------------------------------------------------------- fotos
@@ -103,7 +114,11 @@ function desenhar() {
   const atual = new Date(); atual.setDate(1);
   $('#ant').disabled = mes <= atual;
   $('#ant').style.opacity = mes <= atual ? 0.35 : 1;
-  renderCalendario($('#cal'), mes, marcados, selecionar, { bloquearPassado: true });
+  // dias vizinhos sem nenhum horário de entrada aparecem como reservados
+  const visiveis = { ...marcados };
+  const total = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
+  for (let d = 1; d <= total; d++) { const iso = toISO(new Date(mes.getFullYear(), mes.getMonth(), d)); if (!visiveis[iso] && semEntrada(iso)) visiveis[iso] = 'reservado'; }
+  renderCalendario($('#cal'), mes, visiveis, selecionar, { bloquearPassado: true });
   pintarSelecao();
 }
 
@@ -120,6 +135,10 @@ function pintarSelecao() {
 
 function selecionar(iso, estado) {
   const sel = $('#sel');
+  if (!marcados[iso] && semEntrada(iso)) {
+    sel.innerHTML = `<b>${br(iso)}: sem horário de entrada disponível</b><span style="color:var(--cinza)">${txtOcupadaAte(iso) || 'Há outra locação colada a este dia.'} ${txtFolga()} Escolha outro dia 😉</span>`;
+    return;
+  }
   if (estado !== 'livre') {
     sel.innerHTML = `<b>${br(iso)}</b><span style="color:var(--cinza)">Esta data já está ${estado === 'pendente' ? 'em negociação' : 'reservada'}. Escolha outro dia 😉</span>`;
     return;
@@ -649,7 +668,7 @@ function abrirPreReserva(iso, dias = 1) {
       $('button[type=submit]', f).disabled = !ok;
       $('#pre-erro', m).textContent = ok ? '' : `Não há horário de entrada disponível com essa opção. ${txtFolga()} Tente outro período, sem a meia diária ou outro dia.`;
       const tirados = listaHorarios().length - livres.length;
-      if ($('#folga-info', m)) $('#folga-info', m).textContent = ok && tirados ? `Alguns horários não aparecem por causa de outra locação próxima. ${txtFolga()}` : '';
+      if ($('#folga-info', m)) $('#folga-info', m).textContent = ok && tirados ? `Alguns horários não aparecem por causa de outra locação próxima. ${txtOcupadaAte(iso)} ${txtFolga()}` : '';
     };
     const atualizarSaida = () => {
       if (opcMeia) { opcMeia.style.display = periodo() === '24h' ? '' : 'none'; }
