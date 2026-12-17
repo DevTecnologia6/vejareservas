@@ -933,19 +933,54 @@ function contaDesativada() {
   });
 }
 
+// Navegador interno de app (Instagram, Facebook, TikTok…): às vezes bloqueia o login.
+const navInterno = /Instagram|FBAN|FBAV|FB_IAB|Messenger|TikTok|musical_ly|Snapchat|Line\//i.test(navigator.userAgent);
+const ehAndroid = /Android/i.test(navigator.userAgent);
+function linkNavegador() {
+  // no Android, abre direto no Chrome; no iPhone o usuário usa o menu "…" → Abrir no navegador
+  return ehAndroid ? `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.href)};end` : location.href;
+}
+const dicaNavegador = () => `<p class="acesso-sub" style="margin-top:10px">${ehAndroid ? 'Toque em <b>Abrir no navegador</b> ou no menu <b>⋮</b> lá em cima e escolha <b>Abrir no Chrome</b>.' : 'Toque no menu <b>…</b> lá em cima e escolha <b>Abrir no navegador</b>.'}</p>`;
+function botoesNavegador(el) {
+  const ab = $('#abrir-nav', el); if (ab) ab.href = linkNavegador();
+  const tn = $('#tentar-de-novo', el); if (tn) tn.onclick = () => location.reload();
+}
+let carregou = false;
+function avisoDemora(erro) {
+  if (carregou) return;
+  abrirAcesso('Não conseguimos abrir', `
+    <p class="acesso-sub">${navInterno ? 'O navegador do Instagram/Facebook está bloqueando o site.' : erro ? 'Houve um problema de conexão.' : 'A conexão está demorando mais que o normal.'} Verifique sua internet e tente de novo${navInterno ? ', ou abra no navegador do celular' : ''}.</p>
+    ${navInterno ? `<a class="btn btn-ouro btn-bloco" style="justify-content:center" id="abrir-nav" target="_blank" rel="noopener">Abrir no navegador</a>${dicaNavegador()}` : ''}
+    <button class="btn btn-claro btn-bloco" id="tentar-de-novo" style="margin-top:10px">Tentar de novo</button>`, botoesNavegador);
+}
+function avisoNavInterno() {
+  if (!navInterno || $('#aviso-nav')) return;
+  const d = document.createElement('div');
+  d.id = 'aviso-nav';
+  d.style.cssText = 'background:var(--laranja-bg);color:#7a4d05;border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:14px;text-align:left';
+  d.innerHTML = `Você está no navegador do Instagram/Facebook. Para entrar e reservar sem problemas, <a id="abrir-nav" style="font-weight:700;color:inherit">abra no navegador do celular</a>.`;
+  $('.acesso-card').insertBefore(d, $('.acesso-card').firstChild);
+  botoesNavegador(d);
+}
+
 async function iniciar() {
+  avisoNavInterno();
+  const relogio = setTimeout(() => avisoDemora(false), 12000);
   montarAlertaFalso();
   montarSelo('#selo-acesso');
   if (!siteOficial) {
     $('#acesso-corpo').innerHTML = `<div class="vazio" style="color:var(--vermelho)">Este endereço não é o site oficial.<br>Acesse <b>${esc(db.dominioOficial)}</b>.</div>`;
     return;
   }
+  try {
   await db.clienteOnAuth(async (u) => {
+    carregou = true; clearTimeout(relogio);
     if (cadastrando) return;   // o formulário de cadastro conduz o resto (e pode desfazer a conta se o CPF já existir)
     if (u && usuario?.uid === u.uid) u.emailVerified = u.emailVerified || usuario.emailVerified;
     usuario = u;
     await carregarPerfil();
     rotear();
   });
+  } catch (e) { console.error(e); clearTimeout(relogio); avisoDemora(true); }
 }
 iniciar();

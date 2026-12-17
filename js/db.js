@@ -19,8 +19,13 @@ async function initFirebase() {
   fs = await import(`${CDN}/firebase-firestore.js`);
   au = await import(`${CDN}/firebase-auth.js`);
   const app = appMod.initializeApp(firebaseConfig);
-  fdb = fs.getFirestore(app);
-  fauth = au.getAuth(app);
+  // detecta sozinho redes/navegadores que travam a conexão contínua (ex.: navegador interno do Instagram)
+  try { fdb = fs.initializeFirestore(app, { experimentalAutoDetectLongPolling: true }); } catch { fdb = fs.getFirestore(app); }
+  // sem o "popupRedirectResolver" (iframe escondido do firebaseapp.com): o site só usa e-mail/senha e link por e-mail,
+  // e esse iframe trava em navegadores internos de apps. Se o armazenamento do aparelho estiver bloqueado, cai para a memória.
+  try {
+    fauth = au.initializeAuth(app, { persistence: [au.indexedDBLocalPersistence, au.browserLocalPersistence, au.browserSessionPersistence, au.inMemoryPersistence] });
+  } catch { fauth = au.getAuth(app); }
 }
 
 // ---------------------------------------------------------------- demo
