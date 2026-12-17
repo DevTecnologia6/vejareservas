@@ -6,7 +6,7 @@ import './limites.js';
 import { renderCalendario, MESES, toISO, msDe, addDias, datasDe, periodoTxt, saidaDate, entradaSaidaTxt, horasDe, iniFim, contaDatas, formaDeHoras, precoForma, choqueHorario, ocupacaoValida } from './calendar.js';
 import { gerarPix, qrSVG } from './pix.js';
 import { abrirVisualizador } from './fotos.js';
-import { htmlContrato, abrirContrato, cpfFmt, cpfValido, CLAUSULAS_PADRAO } from './contrato.js';
+import { htmlContrato, abrirContrato, cpfFmt, cpfValido, CLAUSULAS_PADRAO, hashAceite } from './contrato.js';
 import { htmlDadosPessoais, htmlEndereco, ligarCampos, lerCadastro, mascaraCpf, mascaraFone } from './campos.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -686,7 +686,8 @@ function abrirPreReserva(iso, dias = 1) {
       const v = valores();
       return { cliente: perfil.nome, clienteCpf: perfil.cpf, clienteEndereco: perfil.endereco, telefone: perfil.telefone, clienteEmail: usuario.email, data: iso, dias, meia, periodo: periodo(), horaEntrada: f.horaEntrada.value, evento: f.evento.value.trim(), valor: v.valor, taxaLimpeza: v.limpeza, total: v.total, sinal: v.sinal };
     };
-    $('#ler-contrato', m).onclick = () => abrirContrato(htmlContrato({ ...montar(), pagamentos: [] }, { clausulas: CLAUSULAS_PADRAO, ...(info.contrato || {}), nomeEspaco: info.nome }, { previa: true }), 'Contrato de locação (prévia)');
+    const dadosContrato = () => ({ clausulas: CLAUSULAS_PADRAO, ...(info.contrato || {}), nomeEspaco: info.nome });
+    $('#ler-contrato', m).onclick = () => abrirContrato(htmlContrato({ ...montar(), pagamentos: [] }, dadosContrato(), { previa: true }), 'Contrato de locação (prévia)');
     f.onsubmit = async (e) => {
       e.preventDefault();
       const d = Object.fromEntries(new FormData(f));
@@ -703,9 +704,12 @@ function abrirPreReserva(iso, dias = 1) {
         valor: r.valor, taxaLimpeza: r.taxaLimpeza, total: r.total, sinal: temPix ? r.sinal : 0,
         codigo, status: 'aguardando', criadoEm: new Date().toISOString(), expiraEm: Date.now() + (+info.prazoPagamentoMin || 30) * 60000, aceitouRegras: !!d.aceite || !info.regras,
         clienteCpf: r.clienteCpf, clienteEndereco: String(r.clienteEndereco || '').slice(0, 150), aceiteContrato: new Date().toISOString(),
+        aceiteServidor: 'SERVIDOR',   // trocado pela hora do servidor ao gravar (db.novaSolicitacao)
         // horário exato e dias vizinhos: as regras conferem o intervalo de limpeza com as locações de antes e de depois
         ini, fim, antes: addDias(iso, -1), depois: addDias(iso, contaDatas(r))
       };
+      // código do texto exato do contrato que o cliente está aceitando
+      sol.aceiteHash = await hashAceite({ ...r, cliente: sol.cliente, clienteEndereco: sol.clienteEndereco, evento: sol.evento }, dadosContrato());
       const btn = $('button[type=submit]', f); btn.disabled = true; btn.textContent = 'Enviando…';
       const erro = (msg) => { btn.disabled = false; btn.textContent = 'Tentar novamente'; $('#pre-erro', m).innerHTML = msg; };
       // 1) só uma pré-reserva aguardando por vez

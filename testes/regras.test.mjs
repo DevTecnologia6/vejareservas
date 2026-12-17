@@ -2,6 +2,10 @@
 // Cada linha imprime OK ou FALHOU; o processo termina com erro se algum caso falhar.
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'fs';
+import firebase from 'firebase/compat/app';
+import 'firebase/compat/firestore';
+const HORA_SERVIDOR = () => firebase.firestore.FieldValue.serverTimestamp();
+const HASH = 'ab12'.repeat(16);
 const env = await initializeTestEnvironment({ projectId: 'demo-veja', firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 } });
 
 // horário de Brasília (UTC-3), igual a js/calendar.js
@@ -29,7 +33,7 @@ const enviar = (db, uid, id, dados) => { const b = db.batch(); b.set(db.doc(`sol
 
 const EXP = Date.now() + 20 * 60000;
 const sol = (uid, extra = {}) => {
-  const s = { uid, email: `${uid}@x.com`, cliente: 'Cliente Teste', telefone: '27999998888', data: '2027-01-16', dias: 3, periodo: '24h', horaEntrada: '08:00', evento: 'Festa', obs: '', valor: 3000, taxaLimpeza: 0, total: 3000, sinal: 1500, codigo: 'VEJA1', status: 'aguardando', criadoEm: 'x', expiraEm: EXP, aceitouRegras: true, aceiteContrato: 'x', ...extra };
+  const s = { uid, email: `${uid}@x.com`, cliente: 'Cliente Teste', telefone: '27999998888', data: '2027-01-16', dias: 3, periodo: '24h', horaEntrada: '08:00', evento: 'Festa', obs: '', valor: 3000, taxaLimpeza: 0, total: 3000, sinal: 1500, codigo: 'VEJA1', status: 'aguardando', criadoEm: 'x', expiraEm: EXP, aceitouRegras: true, aceiteContrato: 'x', aceiteServidor: HORA_SERVIDOR(), aceiteHash: HASH, ...extra };
   const horas = (s.dias > 1 ? 24 * s.dias : s.periodo === '12h' ? 12 : 24) + (s.meia ? 12 : 0);
   const n = s.dias + (s.meia ? 1 : 0);
   const dia = (k) => new Date(Date.parse(`${s.data}T12:00:00Z`) + k * 864e5).toISOString().slice(0, 10);
@@ -129,6 +133,17 @@ const um = { dias: 1, valor: 1000, total: 1000, sinal: 500 };
 await r('dia seguinte às 22:00 (mesma hora da saída) recusado', assertFails(enviar(ctx('eva'), 'eva', 'e1', sol('eva', { ...um, data: '2027-03-11', horaEntrada: '22:00' }))));
 await r('dia seguinte às 14:00 (hóspede na casa) recusado', assertFails(enviar(ctx('eva'), 'eva', 'e2', sol('eva', { ...um, data: '2027-03-11', horaEntrada: '14:00' }))));
 await r('dois dias depois às 08:00 aceito', assertSucceeds(enviar(ctx('eva'), 'eva', 'e3', sol('eva', { ...um, data: '2027-03-12' }))));
+
+// ---- prova do aceite do contrato (hora do servidor + código do texto)
+// cada caso usa um cliente próprio (a regra "uma pré-reserva por vez" não interfere)
+const solC = (u, extra) => sol(u, { data: '2027-03-20', dias: 1, valor: 1000, total: 1000, sinal: 500, codigo: 'VEJA9', ...extra });
+const tenta = (u, dados) => enviar(ctx(u), u, u + '1', dados);
+await r('aceite com hora inventada pelo celular recusado', assertFails(tenta('ca1', solC('ca1', { aceiteServidor: firebase.firestore.Timestamp.fromMillis(Date.now() - 3600e3) }))));
+await r('aceite com hora em texto recusado', assertFails(tenta('ca2', solC('ca2', { aceiteServidor: new Date().toISOString() }))));
+await r('aceite sem hora do servidor recusado', assertFails(tenta('ca3', (({ aceiteServidor, ...x }) => x)(solC('ca3')))));
+await r('aceite sem código do contrato recusado', assertFails(tenta('ca4', (({ aceiteHash, ...x }) => x)(solC('ca4')))));
+await r('código do contrato fora do formato recusado', assertFails(tenta('ca5', solC('ca5', { aceiteHash: 'abc' }))));
+await r('aceite com hora do servidor e código aceito', assertSucceeds(tenta('ca6', solC('ca6'))));
 
 await env.cleanup();
 console.log(falhas ? `\n${falhas} caso(s) FALHARAM` : '\nTodos os casos passaram');

@@ -351,7 +351,7 @@ table.tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
 .contrato-assin { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 40px; text-align: center; }
 .contrato-assin img { max-height: 70px; max-width: 100%; display: block; margin: 0 auto -6px; }
 .assin-espaco { height: 64px; }
-.assin-eletronica { height: 64px; display: flex; align-items: flex-end; justify-content: center; font-family: 'Inter', sans-serif; font-size: 11px; color: var(--verde); line-height: 1.35; padding-bottom: 6px; }
+.assin-eletronica { min-height: 64px; display: flex; align-items: flex-end; justify-content: center; font-family: 'Inter', sans-serif; font-size: 11px; color: var(--verde); line-height: 1.35; padding-bottom: 6px; }
 .assin-linha { display: block; border-top: 1px solid #111; margin-bottom: 4px; }
 .contrato-assin b { display: block; font-size: 13px; }
 .contrato-assin small { font-size: 11px; color: #444; }

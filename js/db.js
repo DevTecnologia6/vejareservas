@@ -261,8 +261,10 @@ export async function add(col, obj) {
 // Pré-reserva do site: grava a solicitação e a marca "uma pré-reserva por vez" (preReservaAtiva/{uid})
 // na mesma operação. As regras só aceitam se o cliente não tiver outra aguardando pagamento.
 export async function novaSolicitacao(uid, obj) {
-  if (modoDemo) { const id = await add('solicitacoes', obj); await set('preReservaAtiva', uid, { sol: id }); return id; }
+  if (modoDemo) { if (obj.aceiteServidor === 'SERVIDOR') obj = { ...obj, aceiteServidor: new Date().toISOString() }; const id = await add('solicitacoes', obj); await set('preReservaAtiva', uid, { sol: id }); return id; }
   await initFirebase();
+  // hora do aceite do contrato: quem grava é o servidor (as regras recusam qualquer outro valor)
+  if (obj.aceiteServidor === 'SERVIDOR') obj = { ...obj, aceiteServidor: fs.serverTimestamp() };
   const ref = fs.doc(fs.collection(fdb, 'solicitacoes'));
   const lote = fs.writeBatch(fdb);
   lote.set(ref, obj);

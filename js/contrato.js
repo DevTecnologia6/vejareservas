@@ -58,6 +58,24 @@ function saida(r) {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()} às ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+// ---------------------------------------------------------------- prova do aceite
+// Texto que identifica o que o cliente aceitou: cláusulas, partes, datas e valores.
+// Qualquer mudança (cláusula editada, valor ou data alterados) gera outro código.
+export function textoAceite(r, k) {
+  return JSON.stringify(['v1', k.nomeEspaco || '', k.locadorNome || '', k.imovelEndereco || k.locadorEndereco || '', k.foro || '',
+    String(k.clausulas || CLAUSULAS_PADRAO).replace(/\r/g, '').trim(),
+    String(r.cliente || '').trim(), String(r.clienteCpf || '').replace(/\D/g, ''), String(r.clienteEndereco || '').trim(),
+    r.data || '', +r.dias || 1, !!r.meia, r.periodo || '', r.horaEntrada || '', +r.valor || 0, +r.taxaLimpeza || 0, String(r.evento || '').trim()]);
+}
+// Código SHA-256 (64 letras/números) do texto aceito
+export async function hashAceite(r, k) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(textoAceite(r, k)));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+export const codigoCurto = (h) => (h ? h.slice(0, 16).toUpperCase().match(/.{4}/g).join('-') : '');
+// Data gravada pelo servidor (Timestamp do Firestore), texto ISO ou milissegundos → milissegundos
+export const msDeData = (v) => (v == null || v === '' ? null : typeof v.toMillis === 'function' ? v.toMillis() : v.seconds != null ? v.seconds * 1000 : typeof v === 'number' ? v : Date.parse(v));
+
 /**
  * @param {Object} r   reserva (cliente, clienteCpf, clienteEndereco, data, periodo, horaEntrada, valor, taxaLimpeza, pagamentos, aceiteContrato)
  * @param {Object} k   dados do contrato { locadorNome, locadorCpf, locadorEndereco, imovelEndereco, foro, clausulas, assinatura }
@@ -105,7 +123,7 @@ export function htmlContrato(r, k, op = {}) {
         <b>${esc(k.locadorNome || 'LOCADOR')}</b><small>LOCADOR · CPF ${esc(cpfLocador || '')}</small>
       </div>
       <div>
-        ${aceite ? `<div class="assin-eletronica">Aceito eletronicamente em<br>${aceite.toLocaleDateString('pt-BR')} às ${aceite.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${r.clienteEmail ? `<br>pela conta ${esc(r.clienteEmail)}` : ''}</div>` : '<div class="assin-espaco"></div>'}
+        ${aceite ? `<div class="assin-eletronica">Aceito eletronicamente em<br>${aceite.toLocaleDateString('pt-BR')} às ${aceite.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${r.aceiteHoraServidor ? ' (horário oficial do servidor)' : ''}${r.clienteEmail ? `<br>pela conta ${esc(r.clienteEmail)}` : ''}${r.aceiteHash ? `<br>Código do documento: ${codigoCurto(r.aceiteHash)}` : ''}</div>` : '<div class="assin-espaco"></div>'}
         <span class="assin-linha"></span>
         <b>${esc(r.cliente || 'LOCATÁRIO')}</b><small>LOCATÁRIO · CPF ${esc(cpfFmt(r.clienteCpf) || '')}</small>
       </div>

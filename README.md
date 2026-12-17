@@ -97,6 +97,7 @@ Quando chega uma pré-reserva, ela aparece no topo do **Início** (com um númer
 - O cliente informa **CPF e endereço** no cadastro e **aceita o contrato** na pré-reserva (pode ler uma prévia, com o seu CPF mascarado).
 - Quando a reserva fica **Confirmada** (pagamento recebido), o contrato é gerado com os dados dos dois e a data/hora do aceite eletrônico. O cliente baixa em **Minhas reservas → Baixar contrato** (PDF); você baixa no detalhe da reserva → **📄 Contrato**.
 - Reservas cadastradas por você mesmo também geram contrato: preencha CPF e endereço do cliente no formulário.
+- **Prova do aceite:** a hora do aceite é gravada pelo **servidor** do Firebase (as regras recusam hora vinda do celular), e o site grava um **código do contrato** (SHA-256 do texto aceito: cláusulas, partes, datas e valores). O PDF mostra *"Aceito eletronicamente em … (horário oficial do servidor) · Código do documento: XXXX-XXXX-XXXX-XXXX"*. No detalhe da reserva, o painel diz se o texto ainda é **igual ao aceito** ou se cláusulas, dados ou valores **mudaram depois do aceite**. Reservas antigas continuam como estavam.
 - Para validade jurídica ainda maior, você pode assinar o PDF gratuitamente pelo **assinador do gov.br**.
 
 ## 5.0.4 Segurança e publicação automática das regras

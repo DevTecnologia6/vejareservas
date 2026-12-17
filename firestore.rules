@@ -295,7 +295,7 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.status == 'aguardando'
-        && request.resource.data.keys().hasOnly(['uid','email','cliente','telefone','data','dias','periodo','horaEntrada','evento','obs','valor','taxaLimpeza','total','sinal','codigo','status','criadoEm','expiraEm','aceitouRegras','clienteCpf','clienteEndereco','aceiteContrato','meia','ini','fim','antes','depois','extensao','marcaIni'])
+        && request.resource.data.keys().hasOnly(['uid','email','cliente','telefone','data','dias','periodo','horaEntrada','evento','obs','valor','taxaLimpeza','total','sinal','codigo','status','criadoEm','expiraEm','aceitouRegras','clienteCpf','clienteEndereco','aceiteContrato','aceiteServidor','aceiteHash','meia','ini','fim','antes','depois','extensao','marcaIni'])
         // uma pré-reserva aguardando pagamento por vez (a marca é gravada no mesmo lote)
         && getAfter(/databases/$(database)/documents/preReservaAtiva/$(request.auth.uid)).data.sol == id
         && request.resource.data.cliente is string && request.resource.data.cliente.size() >= 3 && request.resource.data.cliente.size() <= 80
@@ -304,7 +304,9 @@ service cloud.firestore {
         && request.resource.data.ini is int && request.resource.data.fim is int
         && ('extensao' in request.resource.data
               ? (request.resource.data.extensao is string && extensaoOk(request.resource.data))
-              : (diaTs(request.resource.data.data) >= request.time - duration.value(1, 'd')
+              : (request.resource.data.aceiteServidor == request.time
+                 && request.resource.data.aceiteHash is string && request.resource.data.aceiteHash.matches('^[0-9a-f]{64}$')
+                 && diaTs(request.resource.data.data) >= request.time - duration.value(1, 'd')
                  && precosOk(request.resource.data) && horarioOk(request.resource.data)))
         && request.resource.data.periodo in ['12h', '24h']
         && (!('dias' in request.resource.data) || (request.resource.data.dias is int && request.resource.data.dias >= 1 && request.resource.data.dias <= 30))

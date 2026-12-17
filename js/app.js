@@ -6,7 +6,7 @@ import './limites.js';
 import { renderCalendario, MESES, toISO, addDias, datasDe, periodoTxt, saidaDate, entradaSaidaTxt, iniFim } from './calendar.js';
 import { gerarPix, qrSVG } from './pix.js';
 import { comprimir, abrirVisualizador } from './fotos.js';
-import { htmlContrato, abrirContrato, CLAUSULAS_PADRAO, cpfFmt, cpfMascarado, cpfValido } from './contrato.js';
+import { htmlContrato, abrirContrato, CLAUSULAS_PADRAO, cpfFmt, cpfMascarado, cpfValido, hashAceite, codigoCurto, msDeData } from './contrato.js';
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, el = document) => el.querySelector(s);
@@ -365,7 +365,8 @@ function ligarSolicitacoes(el) {
       valor: x.valor, taxaLimpeza: x.taxaLimpeza, status: x.sinal ? 'confirmada' : 'pendente',
       obs: [`Pré-reserva ${x.codigo} (site)`, x.obs].filter(Boolean).join(' — '),
       clienteCpf: x.clienteCpf || '', clienteEndereco: x.clienteEndereco || '',
-      _sol: x.id, _sinal: x.sinal, _clienteUid: x.uid, _clienteEmail: x.email, _aceite: x.aceiteContrato
+      _sol: x.id, _sinal: x.sinal, _clienteUid: x.uid, _clienteEmail: x.email,
+      _aceite: x.aceiteServidor ? new Date(msDeData(x.aceiteServidor)).toISOString() : x.aceiteContrato, _aceiteServ: !!x.aceiteServidor, _hash: x.aceiteHash
     });
   }));
   $$('[data-recusar]', el).forEach((b) => (b.onclick = async () => {
@@ -558,6 +559,8 @@ function abrirFormReserva(r = {}) {
           dados.criadoEm = `${hoje()}T${new Date().toTimeString().slice(0, 8)}`;
           if (r._clienteUid) { dados.clienteUid = r._clienteUid; dados.clienteEmail = r._clienteEmail || ''; }
           if (r._aceite) dados.aceiteContrato = r._aceite;
+          if (r._aceiteServ) dados.aceiteHoraServidor = true;
+          if (r._hash) dados.aceiteHash = r._hash;
           if (dados.status === 'confirmada') { dados.prazoCancelamento = prazoCancelamento(dados); dados.contrato = contratoSnapshot(); }
           const id = await db.add('reservas', dados);
           state.reservas.push({ id, ...dados });
@@ -600,7 +603,8 @@ function abrirDetalhe(id) {
       <div><small>Telefone</small><b>${foneFmt(r.telefone)}</b></div>
       ${r.clienteCpf ? `<div><small>CPF</small><b>${cpfFmt(r.clienteCpf)}</b></div>` : ''}
       ${r.clienteEndereco ? `<div><small>Endereço</small><b>${esc(r.clienteEndereco)}</b></div>` : ''}
-      ${r.aceiteContrato ? `<div><small>Contrato aceito pelo cliente</small><b>${new Date(r.aceiteContrato).toLocaleString('pt-BR').slice(0, 17)}</b></div>` : ''}
+      ${r.aceiteContrato ? `<div><small>Contrato aceito pelo cliente</small><b>${new Date(r.aceiteContrato).toLocaleString('pt-BR').slice(0, 17)}${r.aceiteHoraServidor ? ' <small>(hora do servidor)</small>' : ''}</b></div>` : ''}
+      ${r.aceiteHash ? `<div style="grid-column:1/-1"><small>Código do contrato aceito</small><b>${codigoCurto(r.aceiteHash)}</b> <small id="d-hash"></small></div>` : ''}
       ${r.clienteEmail ? `<div><small>Conta do cliente</small><b>${esc(r.clienteEmail)}</b></div>` : ''}
       <div><small>Cadastrada em</small><b>${r.criadoEm ? br(r.criadoEm.slice(0, 10)) : '—'}</b></div>
       ${r.obs ? `<div style="grid-column:1/-1"><small>Observações</small><b style="font-weight:500">${esc(r.obs)}</b></div>` : ''}
@@ -625,6 +629,11 @@ function abrirDetalhe(id) {
       ${c.falta > 0 ? '<button class="btn btn-ouro" id="d-pagar">Registrar pagamento</button>' : ''}
     </div>`, (m) => {
     $('#d-editar', m).onclick = () => abrirFormReserva(r);
+    if (r.aceiteHash) hashAceite(r, r.contrato || contratoSnapshot()).then((h) => {
+      const el = $('#d-hash', m); if (!el) return;
+      el.innerHTML = h === r.aceiteHash ? '<span class="positivo">✓ igual ao texto que o cliente aceitou</span>'
+        : '<span class="negativo">⚠ cláusulas, dados ou valores mudaram depois do aceite do cliente</span>';
+    }).catch(() => {});
     $('#d-contrato', m).onclick = () => abrirContrato(htmlContrato(r, r.contrato || contratoSnapshot()), `Contrato - ${r.cliente} - ${br(r.data)}`);
     $('#d-pagar', m) && ($('#d-pagar', m).onclick = () => abrirPagamento(r));
     $('#d-excluir', m).onclick = async () => {
