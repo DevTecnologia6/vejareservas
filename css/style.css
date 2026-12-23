@@ -241,6 +241,9 @@ table.tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
 .nota-seg svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
 .dicas-seg p { margin-bottom: 12px; line-height: 1.5; font-size: 14.5px; }
 .dicas-seg .dominio { color: var(--verde); }
+.taxa-fixa { background: var(--ouro-bg); border-radius: 12px; padding: 12px 14px; }
+.taxa-fixa b { display: block; font-size: 15px; }
+.taxa-fixa small { color: var(--cinza); font-size: 13px; }
 .opc-extra { display: block; cursor: pointer; }
 .opc-extra input { position: absolute; opacity: 0; pointer-events: none; }
 .opc-extra span { display: block; border: 1.5px dashed var(--ouro-claro); border-radius: 12px; padding: 12px 14px 12px 44px; position: relative; background: var(--branco); transition: all .15s; }

@@ -6,7 +6,7 @@ import './limites.js';
 import { renderCalendario, MESES, toISO, msDe, addDias, datasDe, periodoTxt, saidaDate, entradaSaidaTxt, horasDe, iniFim, contaDatas, formaDeHoras, precoForma, choqueHorario, ocupacaoValida } from './calendar.js';
 import { gerarPix, qrSVG } from './pix.js';
 import { abrirVisualizador } from './fotos.js';
-import { htmlContrato, abrirContrato, cpfFmt, cpfValido, CLAUSULAS_PADRAO, hashAceite } from './contrato.js';
+import { htmlContrato, abrirContrato, cpfFmt, cpfValido, CLAUSULAS_PADRAO, hashAceite, limpezaFixa } from './contrato.js';
 import { htmlDadosPessoais, htmlEndereco, ligarCampos, lerCadastro, mascaraCpf, mascaraFone } from './campos.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -614,7 +614,7 @@ function abrirPreReserva(iso, dias = 1) {
         <select name="horaEntrada" required></select>
         <span class="horario-info" id="saida-info"></span><span class="horario-info" id="folga-info"></span></label>` : `<div class="campo inteiro">Horário<input type="hidden" name="horaEntrada" value="${listaHorarios()[0]}">
         <span class="horario-info" id="saida-info" style="font-size:14px"></span></div>`}
-      ${+info.taxaLimpeza > 0 ? `<label class="inteiro opc-extra"><input type="checkbox" name="limpeza"><span><b>Quero a limpeza pós-evento</b><small>+ ${fmt(info.taxaLimpeza)} · nossa equipe cuida da limpeza depois da sua festa</small></span></label>` : ''}
+      ${+info.taxaLimpeza > 0 ? `<div class="inteiro taxa-fixa"><b>🧹 Taxa de limpeza: ${fmt(info.taxaLimpeza)}</b><small>Já incluída no total. Nossa equipe faz a faxina depois do seu evento.</small></div>` : ''}
       <label class="campo inteiro">Observações (opcional)<textarea name="obs" maxlength="400" placeholder="Ex.: número de convidados, pedidos especiais…"></textarea></label>
       ${temPix && +info.sinalPct < 100 ? `<div class="campo inteiro">Quanto você quer pagar agora? *
         <div class="opc-periodo">
@@ -640,7 +640,7 @@ function abrirPreReserva(iso, dias = 1) {
     const valores = () => {
       meia = !!f.meia?.checked && periodo() === '24h';
       const valor = (varias ? +info.preco24 * dias : periodo() === '12h' ? +info.preco12 : +info.preco24) + (meia ? +info.preco12 : 0);
-      const limpeza = f.limpeza?.checked ? +info.taxaLimpeza : 0;
+      const limpeza = +info.taxaLimpeza || 0;   // obrigatória em toda reserva
       const total = valor + limpeza;
       const minimo = Math.round(total * (+info.sinalPct || 100)) / 100;
       const sinal = f.pagar?.value === 'total' ? total : minimo;   // o cliente pode pagar tudo de uma vez
@@ -651,7 +651,7 @@ function abrirPreReserva(iso, dias = 1) {
       $('#resumo', m).innerHTML = `
         <div class="resumo-linha"><span>${varias ? `${dias} diárias × ${fmt(info.preco24)}` : `Locação ${periodo()}`}</span><span>${fmt(v.valor - (meia ? +info.preco12 : 0))}</span></div>
         ${meia ? `<div class="resumo-linha"><span>Meia diária (12h)</span><span>${fmt(+info.preco12)}</span></div>` : ''}
-        ${v.limpeza ? `<div class="resumo-linha"><span>Limpeza pós-evento</span><span>${fmt(v.limpeza)}</span></div>` : ''}
+        ${v.limpeza ? `<div class="resumo-linha"><span>Taxa de limpeza</span><span>${fmt(v.limpeza)}</span></div>` : ''}
         <div class="resumo-linha total"><span>Total</span><span>${fmt(v.total)}</span></div>
         ${temPix ? `<div class="resumo-linha"><span>${v.sinal < v.total ? `Sinal para garantir ${varias ? 'as datas' : 'a data'} (${info.sinalPct}%)` : 'A pagar agora (valor total)'}</span><b>${fmt(v.sinal)}</b></div>` : ''}
         ${temPix && v.sinal < v.total ? `<div class="resumo-linha"><span>Restante (pagar depois)</span><span>${fmt(v.total - v.sinal)}</span></div>` : ''}`;
@@ -676,7 +676,7 @@ function abrirPreReserva(iso, dias = 1) {
       const s = saidaDate({ data: iso, dias, meia, periodo: periodo(), horaEntrada: f.horaEntrada.value });
       $('#saida-info', m).innerHTML = `Entrada <b>${brCurto(iso)} às ${f.horaEntrada.value}</b> · saída prevista <b>${String(s.getDate()).padStart(2, '0')}/${String(s.getMonth() + 1).padStart(2, '0')} às ${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}</b>`;
     };
-    f.querySelectorAll('[name=periodo], [name=limpeza], [name=meia]').forEach((r) => (r.onchange = () => { resumo(); atualizarHorarios(); atualizarSaida(); }));
+    f.querySelectorAll('[name=periodo], [name=meia]').forEach((r) => (r.onchange = () => { resumo(); atualizarHorarios(); atualizarSaida(); }));
     f.querySelectorAll('[name=pagar]').forEach((r) => (r.onchange = resumo));
     f.horaEntrada.onchange = atualizarSaida;
     resumo(); atualizarHorarios(); atualizarSaida();
@@ -879,6 +879,8 @@ async function carregarApp(tentativa = 1) {
     const [pub, ocup] = await Promise.all([db.get('publico', 'info'), db.list('ocupacao')]);
     if (pub) info = { ...info, ...pub };
     else if (db.modoDemo) { const cfg = await db.get('config', 'geral'); if (cfg) info = { ...info, ...cfg, whatsapp: cfg.whatsapp ? '55' + cfg.whatsapp.replace(/^55/, '') : '' }; }
+    info.regras = limpezaFixa(info.regras);
+    if (info.contrato) info.contrato = { ...info.contrato, clausulas: limpezaFixa(info.contrato.clausulas) };
     ocupacoes = ocup;
     marcados = Object.fromEntries(ocup.filter((o) => ocupacaoValida(o)).map((o) => [o.id, o.status || 'reservado']));
     $('#pub-nome').textContent = info.nome;

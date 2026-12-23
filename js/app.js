@@ -6,7 +6,7 @@ import './limites.js';
 import { renderCalendario, MESES, toISO, addDias, datasDe, periodoTxt, saidaDate, entradaSaidaTxt, iniFim } from './calendar.js';
 import { gerarPix, qrSVG } from './pix.js';
 import { comprimir, abrirVisualizador } from './fotos.js';
-import { htmlContrato, abrirContrato, CLAUSULAS_PADRAO, cpfFmt, cpfMascarado, cpfValido, hashAceite, codigoCurto, msDeData } from './contrato.js';
+import { htmlContrato, abrirContrato, CLAUSULAS_PADRAO, cpfFmt, cpfMascarado, cpfValido, hashAceite, codigoCurto, msDeData, limpezaFixa } from './contrato.js';
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, el = document) => el.querySelector(s);
@@ -56,7 +56,7 @@ const STATUS = {
 const OCUPA = ['pendente', 'confirmada', 'concluida']; // status que bloqueiam a data no calendário
 const CATEGORIAS = ['Material de limpeza', 'Produtos de piscina', 'Água', 'Luz', 'Internet', 'Gás', 'Manutenção', 'Imprevistos / danos', 'Outros'];
 const FORMAS = ['Pix', 'Dinheiro', 'Cartão', 'Transferência'];
-const REGRAS_PADRAO = '• A limpeza pós-evento é opcional. Sem ela, o espaço deve ser devolvido limpo e organizado.\n• A data só é garantida após a confirmação do pagamento do sinal.\n• O cancelamento pode ser solicitado em até 7 dias após a confirmação do pagamento. Depois desse prazo não é possível cancelar a reserva.';
+const REGRAS_PADRAO = '• A taxa de limpeza é fixa e já está incluída no total: nossa equipe faz a faxina depois do evento. O espaço deve ser devolvido organizado, com o lixo recolhido.\n• A data só é garantida após a confirmação do pagamento do sinal.\n• O cancelamento pode ser solicitado em até 7 dias após a confirmação do pagamento. Depois desse prazo não é possível cancelar a reserva.';
 const DIAS_CANCELAMENTO = 7;
 // Prazo para o cliente pedir cancelamento: 7 dias após a confirmação (ou até o início da locação, o que vier antes)
 function prazoCancelamento(r) {
@@ -103,6 +103,8 @@ async function carregar() {
   state._expiradas = expiradas;
   state.despesas = despesas;
   state.config = { ...CONFIG_PADRAO, ...(cfg || {}) };
+  state.config.clausulas = limpezaFixa(state.config.clausulas);
+  state.config.regras = limpezaFixa(state.config.regras);
   // pré-reservas que passaram do prazo de pagamento: marca como expiradas e libera as datas
   if (state._expiradas?.length) {
     for (const x of state._expiradas) await db.update('solicitacoes', x.id, { status: 'expirada' }).catch(() => {});
@@ -463,7 +465,7 @@ const valorCheio = (r) => centavos((+r.valor || 0) + (+r.desconto || 0));
 function abrirFormReserva(r = {}) {
   const novo = !r.id;
   const cfg = state.config;
-  const v = { periodo: '24h', dias: 1, horaEntrada: cfg.horaEntrada, status: 'pendente', taxaLimpeza: 0, ...r };
+  const v = { periodo: '24h', dias: 1, horaEntrada: cfg.horaEntrada, status: 'pendente', taxaLimpeza: +cfg.taxaLimpeza || 0, ...r };
   if (v.valor == null) v.valor = (v.periodo === '12h' ? cfg.preco12 : cfg.preco24 * (+v.dias || 1)) + (v.meia ? +cfg.preco12 : 0);
   const cheio = valorCheio(v);
   // volta a mostrar em % só se a conta ainda fecha (a reserva pode ter sido ampliada depois)
@@ -491,7 +493,7 @@ function abrirFormReserva(r = {}) {
       <label class="campo">Desconto (opcional)
         <span style="display:flex;gap:8px"><input type="number" step="0.01" min="0" name="desconto" placeholder="0" value="${+v.desconto > 0 ? (emPct ? v.descontoPct : v.desconto) : ''}" style="flex:1;min-width:0">
         <select name="descontoTipo" aria-label="Tipo de desconto" style="width:76px;flex-shrink:0"><option value="pct" ${emPct ? 'selected' : ''}>%</option><option value="reais" ${emPct ? '' : 'selected'}>R$</option></select></span><span class="horario-info">Só sobre a locação, não sobre a limpeza</span></label>
-      <label class="campo">Limpeza pós-evento (opcional)
+      <label class="campo">Taxa de limpeza (fixa em toda reserva)
         <span style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="querLimpeza" ${+v.taxaLimpeza > 0 ? 'checked' : ''} style="width:20px;height:20px;flex-shrink:0">
         <input type="number" step="0.01" min="0" name="taxaLimpeza" value="${v.taxaLimpeza}" ${+v.taxaLimpeza > 0 ? '' : 'disabled'}></span></label>
       ${novo ? `
@@ -990,6 +992,7 @@ async function verificarSistema() {
     { ok: +c.preco12 > 0 && +c.preco24 > 0, t: 'Preços de 12h e 24h', d: `12h ${fmt(c.preco12)} · 24h ${fmt(c.preco24)} · limpeza ${fmt(c.taxaLimpeza)}`, ir: 'config' },
     { ok: horariosOk, t: 'Horários de entrada', d: c.horarios || '—', ir: 'config' },
     { ok: !!String(c.regras || '').trim(), t: 'Regras do espaço', d: 'Texto que o cliente aceita na pré-reserva', ir: 'config' },
+    { ok: !/limpeza[^.\n]*opcional/i.test(`${c.clausulas}\n${c.regras}`), t: 'Taxa de limpeza fixa nos textos', d: 'O contrato e as regras não podem dizer que a limpeza é opcional', ir: 'config' },
     { ok: !!(c.locadorNome && cpfValido(c.locadorCpf) && c.locadorEndereco), t: 'Dados do contrato', d: 'Seu nome completo, CPF e endereço', ir: 'config' },
     { ok: !!c.assinatura, t: 'Assinatura no contrato', d: 'Foto da sua assinatura', ir: 'config' },
     { ok: fotos.length >= 3, t: 'Fotos da casa', d: `${fotos.length} foto(s) — recomendado pelo menos 3`, ir: 'fotos' },

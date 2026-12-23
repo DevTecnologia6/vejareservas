@@ -3,8 +3,18 @@
 //  Gera o contrato preenchido e abre a tela para baixar em PDF / imprimir.
 // =====================================================================
 
+// Desde 23/12/2026 a taxa de limpeza é obrigatória. Troca as frases-padrão antigas ("opcional") que o dono
+// já tinha salvo em Ajustes; texto escrito por ele não é alterado. Contratos já confirmados não passam por aqui.
+const LIMPEZA_ANTES_DEPOIS = [
+  ['A limpeza pós-evento é opcional e, quando contratada, está discriminada no valor deste contrato. Não sendo contratada, o LOCATÁRIO deverá devolver o imóvel limpo e organizado, com o lixo recolhido e ensacado, sob pena de cobrança da taxa de limpeza.',
+    'A limpeza pós-evento é obrigatória e realizada pela equipe do LOCADOR. A taxa de limpeza é fixa e está incluída no valor total deste contrato. O LOCATÁRIO deverá devolver o imóvel organizado, com o lixo recolhido e ensacado.'],
+  ['• A limpeza pós-evento é opcional. Sem ela, o espaço deve ser devolvido limpo e organizado.',
+    '• A taxa de limpeza é fixa e já está incluída no total: nossa equipe faz a faxina depois do evento. O espaço deve ser devolvido organizado, com o lixo recolhido.']
+];
+export const limpezaFixa = (txt) => LIMPEZA_ANTES_DEPOIS.reduce((t, [de, para]) => t.replace(de, para), String(txt || ''));
+
 export const CLAUSULAS_PADRAO = `CLÁUSULA 3ª – DA LIMPEZA
-A limpeza pós-evento é opcional e, quando contratada, está discriminada no valor deste contrato. Não sendo contratada, o LOCATÁRIO deverá devolver o imóvel limpo e organizado, com o lixo recolhido e ensacado, sob pena de cobrança da taxa de limpeza.
+A limpeza pós-evento é obrigatória e realizada pela equipe do LOCADOR. A taxa de limpeza é fixa e está incluída no valor total deste contrato. O LOCATÁRIO deverá devolver o imóvel organizado, com o lixo recolhido e ensacado.
 
 CLÁUSULA 4ª – DO USO E DOS CUIDADOS COM O ESPAÇO
 4.1. O imóvel destina-se exclusivamente ao evento informado na reserva, sendo proibido sublocar, ceder ou emprestar o espaço a terceiros.
@@ -107,7 +117,7 @@ export function htmlContrato(r, k, op = {}) {
     <p>O LOCADOR cede ao LOCATÁRIO, para uso temporário${r.evento ? ` destinado ao evento <b>${esc(r.evento)}</b>` : ''}, o imóvel denominado <b>${esc(k.nomeEspaco || 'Espaço Veja')}</b>, situado em ${linha(k.imovelEndereco || k.locadorEndereco, 40)}, pelo período de <b>${(+r.dias || 1) > 1 ? `${r.dias} diárias (24 horas cada)` : r.meia ? '1 diária (24 horas)' : esc(r.periodo || '___')}${r.meia ? ' + meia diária (12 horas)' : ''}</b>, com entrada em <b>${br(r.data)} às ${esc(r.horaEntrada || '___:___')}</b> e saída em <b>${saida(r) || '____/____/______'}</b>.</p>
 
     <h4>CLÁUSULA 2ª – DO VALOR E DO PAGAMENTO</h4>
-    <p>Pela locação, o LOCATÁRIO pagará o valor total de <b>${fmt(total)}</b>, sendo ${fmt(r.valor)} referentes à locação${(+r.dias || 1) > 1 ? ` (${r.dias} diárias${r.meia ? ' + meia diária' : ''})` : r.meia ? ' (1 diária + meia diária)' : ''}${+r.desconto > 0 ? `, já com o desconto de ${fmt(r.desconto)} concedido pelo LOCADOR` : ''}${+r.taxaLimpeza > 0 ? ` e ${fmt(r.taxaLimpeza)} referentes à limpeza pós-evento, contratada pelo LOCATÁRIO` : ', sem contratação da limpeza pós-evento'}. ${pago > 0 ? `Já foi pago o valor de <b>${fmt(pago)}</b>${formas ? ` (${esc(formas)})` : ''}` : 'O pagamento será realizado conforme combinado entre as partes'}${pago > 0 && total - pago > 0 ? `, restando <b>${fmt(total - pago)}</b> a serem quitados até a entrada no imóvel` : pago > 0 ? ', estando o valor integralmente quitado' : ''}.</p>
+    <p>Pela locação, o LOCATÁRIO pagará o valor total de <b>${fmt(total)}</b>, sendo ${fmt(r.valor)} referentes à locação${(+r.dias || 1) > 1 ? ` (${r.dias} diárias${r.meia ? ' + meia diária' : ''})` : r.meia ? ' (1 diária + meia diária)' : ''}${+r.desconto > 0 ? `, já com o desconto de ${fmt(r.desconto)} concedido pelo LOCADOR` : ''}${+r.taxaLimpeza > 0 ? ` e ${fmt(r.taxaLimpeza)} referentes à taxa de limpeza` : ', sem contratação da limpeza pós-evento'}. ${pago > 0 ? `Já foi pago o valor de <b>${fmt(pago)}</b>${formas ? ` (${esc(formas)})` : ''}` : 'O pagamento será realizado conforme combinado entre as partes'}${pago > 0 && total - pago > 0 ? `, restando <b>${fmt(total - pago)}</b> a serem quitados até a entrada no imóvel` : pago > 0 ? ', estando o valor integralmente quitado' : ''}.</p>
 
     ${clausulas}
 

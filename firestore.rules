@@ -231,7 +231,7 @@ service cloud.firestore {
       return info.get('preReserva', true) == true
         && d.valor == precoF(info, d)
         && (!ehMeia(d) || d.periodo == '24h')
-        && (d.taxaLimpeza == 0 || d.taxaLimpeza == info.taxaLimpeza)
+        && d.taxaLimpeza == info.get('taxaLimpeza', 0)   // obrigatória
         && d.total == d.valor + d.taxaLimpeza
         && sinalOk(d, info)
         && d.expiraEm <= agora() + (info.get('prazoPagamentoMin', 30) + 2) * 60000;

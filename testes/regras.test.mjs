@@ -38,7 +38,10 @@ const sol = (uid, extra = {}) => {
   const n = s.dias + (s.meia ? 1 : 0);
   const dia = (k) => new Date(Date.parse(`${s.data}T12:00:00Z`) + k * 864e5).toISOString().slice(0, 10);
   const ini = ms(s.data, s.horaEntrada);
-  return { ini, fim: ini + horas * H, antes: dia(-1), depois: dia(n), ...s, ...extra };
+  const pronto = { ini, fim: ini + horas * H, antes: dia(-1), depois: dia(n), ...s, ...extra };
+  // os casos informam só a locação; a taxa de limpeza (obrigatória) entra aqui, no total e na mesma proporção do sinal
+  if (!('taxaLimpeza' in extra)) Object.assign(pronto, { taxaLimpeza: 75, total: s.total + 75, sinal: s.sinal * (s.total + 75) / s.total });
+  return pronto;
 };
 
 const ane = ctx('ane');
@@ -144,6 +147,12 @@ await r('aceite sem hora do servidor recusado', assertFails(tenta('ca3', (({ ace
 await r('aceite sem código do contrato recusado', assertFails(tenta('ca4', (({ aceiteHash, ...x }) => x)(solC('ca4')))));
 await r('código do contrato fora do formato recusado', assertFails(tenta('ca5', solC('ca5', { aceiteHash: 'abc' }))));
 await r('aceite com hora do servidor e código aceito', assertSucceeds(tenta('ca6', solC('ca6'))));
+
+// ---- taxa de limpeza obrigatória
+await r('pré-reserva sem a taxa de limpeza recusada', assertFails(tenta('li1', solC('li1', { taxaLimpeza: 0 }))));
+await r('taxa de limpeza menor que a publicada recusada', assertFails(tenta('li2', solC('li2', { taxaLimpeza: 10, total: 1010, sinal: 505 }))));
+await r('taxa de limpeza fora do total recusada', assertFails(tenta('li3', solC('li3', { taxaLimpeza: 75, total: 1000, sinal: 500 }))));
+await r('pré-reserva com a taxa de limpeza aceita', assertSucceeds(tenta('li4', solC('li4', { taxaLimpeza: 75, total: 1075, sinal: 537.5 }))));
 
 await env.cleanup();
 console.log(falhas ? `\n${falhas} caso(s) FALHARAM` : '\nTodos os casos passaram');

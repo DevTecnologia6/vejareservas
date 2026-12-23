@@ -72,8 +72,8 @@ Links finais:
 ## 5. Pix e pré-reserva pelo site
 
 Em **Ajustes**:
-- **Pré-reserva pelo site**: ligado, o cliente cria a conta (ou entra), escolhe um dia livre, o período, se **quer ou não a limpeza pós-evento**, aceita as regras e envia. O dia já aparece como *em negociação* para os outros visitantes.
-- **Sinal**: 30%, 50% ou 100% do total (locação + limpeza, se escolhida).
+- **Pré-reserva pelo site**: ligado, o cliente cria a conta (ou entra), escolhe um dia livre, o período, vê a **taxa de limpeza (obrigatória, já no total)**, aceita as regras e envia. O dia já aparece como *em negociação* para os outros visitantes.
+- **Sinal**: 30%, 50% ou 100% do total (locação + taxa de limpeza).
 - **Pix**: escolha o tipo da chave, a chave, o nome do recebedor e a cidade. O cliente recebe um **QR Code com o valor do sinal já preenchido**, mais o Pix copia e cola. Use **Testar QR Code (R$ 1,00)** e leia com o app do banco para conferir se o nome aparece certo.
 - **Regras do espaço**: texto que o cliente precisa aceitar antes de enviar.
 
@@ -210,7 +210,7 @@ Todo dia às **9h (Brasília)** o robô verifica se há locação **no dia segui
 | **Concluída** | Locação já realizada | Sim |
 | **Cancelada** | Não vale mais | Não |
 
-- **Valor**: preenchido automaticamente pelo período (12h/24h); a **limpeza pós-evento é opcional** (marque a caixinha quando o cliente quiser).
+- **Valor**: preenchido automaticamente pelo período (12h/24h); a **taxa de limpeza é fixa** e já vem marcada (valor em Ajustes; desmarque só se quiser abrir uma exceção).
 - **Pagamentos**: registre o sinal ao cadastrar e os demais pagamentos depois — o sistema calcula quanto falta.
 - **Calendário público**: lê apenas as coleções `ocupacao` (só datas) e `publico` (nome, preços, WhatsApp e chave Pix). Nomes, telefones e valores de outros clientes nunca aparecem.
 - **Pré-reservas**: só clientes com e-mail confirmado criam, sempre em nome da própria conta; as regras do Firestore validam todos os campos.
