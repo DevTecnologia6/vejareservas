@@ -457,11 +457,17 @@ const fecharModal = () => ($('#modal-raiz').innerHTML = '');
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharModal(); });
 
 // ---------------------------------------------------------------- form reserva
+// Desconto dado pelo dono: r.valor já é o valor COM desconto; r.desconto guarda quanto foi abatido (R$)
+const centavos = (n) => Math.round(n * 100) / 100;
+const valorCheio = (r) => centavos((+r.valor || 0) + (+r.desconto || 0));
 function abrirFormReserva(r = {}) {
   const novo = !r.id;
   const cfg = state.config;
   const v = { periodo: '24h', dias: 1, horaEntrada: cfg.horaEntrada, status: 'pendente', taxaLimpeza: 0, ...r };
   if (v.valor == null) v.valor = (v.periodo === '12h' ? cfg.preco12 : cfg.preco24 * (+v.dias || 1)) + (v.meia ? +cfg.preco12 : 0);
+  const cheio = valorCheio(v);
+  // volta a mostrar em % só se a conta ainda fecha (a reserva pode ter sido ampliada depois)
+  const emPct = !(+v.desconto > 0) || (+v.descontoPct > 0 && centavos(cheio * v.descontoPct / 100) === +v.desconto);
 
   abrirModal(novo ? 'Nova reserva' : 'Editar reserva', `
     <form id="form-res" class="grade-form">
@@ -481,7 +487,10 @@ function abrirFormReserva(r = {}) {
       <label class="campo">Horário de entrada<input type="time" name="horaEntrada" value="${esc(v.horaEntrada)}"><span class="horario-info" id="saida-prev"></span></label>
       <label class="campo">Status
         <select name="status">${Object.entries(STATUS).map(([k, s]) => `<option value="${k}" ${v.status === k ? 'selected' : ''}>${s.label}</option>`).join('')}</select></label>
-      <label class="campo">Valor da locação (R$)<input type="number" step="0.01" min="0" name="valor" value="${v.valor}"></label>
+      <label class="campo">Valor da locação (R$)<input type="number" step="0.01" min="0" name="valor" value="${cheio}"><span class="horario-info">Valor cheio, sem o desconto</span></label>
+      <label class="campo">Desconto (opcional)
+        <span style="display:flex;gap:8px"><input type="number" step="0.01" min="0" name="desconto" placeholder="0" value="${+v.desconto > 0 ? (emPct ? v.descontoPct : v.desconto) : ''}" style="flex:1;min-width:0">
+        <select name="descontoTipo" aria-label="Tipo de desconto" style="width:76px;flex-shrink:0"><option value="pct" ${emPct ? 'selected' : ''}>%</option><option value="reais" ${emPct ? '' : 'selected'}>R$</option></select></span><span class="horario-info">Só sobre a locação, não sobre a limpeza</span></label>
       <label class="campo">Limpeza pós-evento (opcional)
         <span style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="querLimpeza" ${+v.taxaLimpeza > 0 ? 'checked' : ''} style="width:20px;height:20px;flex-shrink:0">
         <input type="number" step="0.01" min="0" name="taxaLimpeza" value="${v.taxaLimpeza}" ${+v.taxaLimpeza > 0 ? '' : 'disabled'}></span></label>
@@ -489,7 +498,7 @@ function abrirFormReserva(r = {}) {
       <label class="campo">Sinal já recebido (R$)<input type="number" step="0.01" min="0" name="sinal" placeholder="0,00" value="${v._sinal || ''}"></label>
       <label class="campo">Forma do sinal<select name="formaSinal">${FORMAS.map((f) => `<option>${f}</option>`).join('')}</select></label>` : ''}
       <label class="campo inteiro">Observações<textarea name="obs" placeholder="Nº de convidados, pedidos especiais…">${esc(v.obs)}</textarea></label>
-      <div class="inteiro box-valores" style="margin:0"><div class="resumo-linha total"><span>Total</span><span id="total-prev"></span></div></div>
+      <div class="inteiro box-valores" style="margin:0" id="total-prev"></div>
       <div class="erro inteiro" id="res-erro"></div>
       <div class="modal-acoes inteiro" style="margin-top:0">
         <button type="button" class="btn btn-claro" data-fechar2>Cancelar</button>
@@ -497,7 +506,24 @@ function abrirFormReserva(r = {}) {
       </div>
     </form>`, (m) => {
     const f = $('#form-res', m);
-    const atualizarTotal = () => ($('#total-prev', m).textContent = fmt((+f.valor.value || 0) + (f.querLimpeza.checked ? +f.taxaLimpeza.value || 0 : 0)));
+    const lerDesconto = () => {
+      const base = +f.valor.value || 0, n = +f.desconto.value || 0, pct = f.descontoTipo.value === 'pct';
+      const reais = centavos(pct ? base * n / 100 : n);
+      return { base, reais, pct: pct && n > 0 ? n : 0, invalido: n < 0 || reais > base };
+    };
+    const atualizarTotal = () => {
+      const x = lerDesconto(), desc = x.invalido ? 0 : x.reais;
+      const limpeza = f.querLimpeza.checked ? +f.taxaLimpeza.value || 0 : 0;
+      const total = centavos(x.base - desc + limpeza);
+      const recebido = novo ? +f.sinal.value || 0 : calc(r).recebido;
+      const pctEntrada = +cfg.sinalPct || 50, entrada = centavos(total * pctEntrada / 100);
+      const linha = (a, b, c = '') => `<div class="resumo-linha ${c}"><span>${a}</span><span>${b}</span></div>`;
+      $('#total-prev', m).innerHTML = (desc ? linha('Locação', fmt(x.base)) + linha(`Desconto${x.pct ? ` (${String(x.pct).replace('.', ',')}%)` : ''}`, `<span class="positivo">− ${fmt(desc)}</span>`) + (limpeza ? linha('Limpeza', fmt(limpeza)) : '') : '')
+        + linha('Total', fmt(total), 'total')
+        + (recebido > 0 ? linha('Já recebido', fmt(recebido)) + linha(recebido > total ? 'Recebido a mais' : 'Falta receber', fmt(Math.abs(centavos(total - recebido))))
+          : pctEntrada < 100 && total > 0 ? linha(`Entrada (${pctEntrada}%)`, fmt(entrada)) + linha('Restante', fmt(centavos(total - entrada))) : '');
+      $('#res-erro', m).textContent = x.invalido ? 'O desconto não pode ser maior que o valor da locação.' : '';
+    };
     const recalcular = () => {
       if (+f.dias.value > 1 || f.meia.checked) f.periodo.value = '24h';
       f.periodo.disabled = +f.dias.value > 1 || f.meia.checked;
@@ -515,7 +541,8 @@ function abrirFormReserva(r = {}) {
     };
     f.data.addEventListener('input', () => { if (f.data.value) f.dataFim.value = addDias(f.data.value, Math.max(1, +f.dias.value || 1) - 1); recalcular(); });
     f.periodo.disabled = +f.dias.value > 1 || f.meia.checked;
-    f.valor.oninput = f.taxaLimpeza.oninput = atualizarTotal;
+    f.valor.oninput = f.taxaLimpeza.oninput = f.desconto.oninput = f.descontoTipo.onchange = atualizarTotal;
+    if (novo) f.sinal.oninput = atualizarTotal;
     const atualizarSaida = () => {
       const el = $('#saida-prev', m);
       if (!f.data.value || !f.horaEntrada.value) return (el.textContent = '');
@@ -536,10 +563,13 @@ function abrirFormReserva(r = {}) {
       e.preventDefault();
       const d = Object.fromEntries(new FormData(f));
       const nDias = Math.min(30, Math.max(1, +d.dias || 1));
+      const desc = lerDesconto();
+      if (desc.invalido) return ($('#res-erro', m).textContent = 'O desconto não pode ser maior que o valor da locação.');
       const dados = {
         dias: nDias, meia: !!d.meia,
         cliente: d.cliente.trim(), telefone: soDigitos(d.telefone), evento: d.evento.trim(), data: d.data || '',
-        periodo: nDias > 1 || d.meia ? '24h' : f.periodo.value, horaEntrada: d.horaEntrada, status: d.status, valor: +d.valor || 0,
+        periodo: nDias > 1 || d.meia ? '24h' : f.periodo.value, horaEntrada: d.horaEntrada, status: d.status,
+        valor: centavos(desc.base - desc.reais), desconto: desc.reais, descontoPct: desc.reais ? desc.pct : 0,
         taxaLimpeza: d.querLimpeza ? +d.taxaLimpeza || 0 : 0, obs: d.obs.trim(),
         clienteCpf: soDigitos(d.clienteCpf), clienteEndereco: (d.clienteEndereco || '').trim()
       };
@@ -610,7 +640,8 @@ function abrirDetalhe(id) {
       ${r.obs ? `<div style="grid-column:1/-1"><small>Observações</small><b style="font-weight:500">${esc(r.obs)}</b></div>` : ''}
     </div>
     <div class="box-valores">
-      <div class="resumo-linha"><span>Locação</span><span>${fmt(r.valor)}</span></div>
+      <div class="resumo-linha"><span>Locação</span><span>${fmt(valorCheio(r))}</span></div>
+      ${+r.desconto > 0 ? `<div class="resumo-linha"><span>Desconto</span><span class="positivo">− ${fmt(r.desconto)}</span></div>` : ''}
       <div class="resumo-linha"><span>Taxa de limpeza</span><span>${fmt(r.taxaLimpeza)}</span></div>
       <div class="resumo-linha total"><span>Total</span><span>${fmt(c.total)}</span></div>
       <div class="resumo-linha"><span>Recebido</span><span class="positivo">${fmt(c.recebido)}</span></div>
@@ -629,9 +660,9 @@ function abrirDetalhe(id) {
       ${c.falta > 0 ? '<button class="btn btn-ouro" id="d-pagar">Registrar pagamento</button>' : ''}
     </div>`, (m) => {
     $('#d-editar', m).onclick = () => abrirFormReserva(r);
-    if (r.aceiteHash) hashAceite(r, r.contrato || contratoSnapshot()).then((h) => {
+    if (r.aceiteHash) hashAceite({ ...r, valor: valorCheio(r) }, r.contrato || contratoSnapshot()).then((h) => {
       const el = $('#d-hash', m); if (!el) return;
-      el.innerHTML = h === r.aceiteHash ? '<span class="positivo">✓ igual ao texto que o cliente aceitou</span>'
+      el.innerHTML = h === r.aceiteHash ? '<span class="positivo">✓ igual ao texto que o cliente aceitou' + (+r.desconto > 0 ? ', com o desconto que você deu' : '') + '</span>'
         : '<span class="negativo">⚠ cláusulas, dados ou valores mudaram depois do aceite do cliente</span>';
     }).catch(() => {});
     $('#d-contrato', m).onclick = () => abrirContrato(htmlContrato(r, r.contrato || contratoSnapshot()), `Contrato - ${r.cliente} - ${br(r.data)}`);

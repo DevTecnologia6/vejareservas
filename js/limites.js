@@ -17,7 +17,7 @@ const POR_NOME = {
   telefone: { mascara: 'fone', maxlength: 15 }, whatsapp: { mascara: 'fone', maxlength: 15 },
   cpf: { mascara: 'cpf', maxlength: 14 }, clienteCpf: { mascara: 'cpf', maxlength: 14 }, locadorCpf: { mascara: 'cpf', maxlength: 14 },
   cep: { mascara: 'cep', maxlength: 9 },
-  valor: { min: 0, max: 999999 }, sinal: { min: 0, max: 999999 }, taxaLimpeza: { min: 0, max: 99999 },
+  valor: { min: 0, max: 999999 }, sinal: { min: 0, max: 999999 }, desconto: { min: 0, max: 999999 }, taxaLimpeza: { min: 0, max: 99999 },
   preco12: { min: 0, max: 999999 }, preco24: { min: 0, max: 999999 },
   dias: { min: 1, max: 30, inteiro: true }, prazoPagamentoMin: { min: 5, max: 1440, inteiro: true }
 };
